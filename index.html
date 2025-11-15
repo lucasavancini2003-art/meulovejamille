@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Para Meu Amor ❤️</title>
+<style>
+    :root{
+        --bg:#9b1d1d;
+        --card:#fff;
+        --accent:#c2185b;
+        --ok:#2e7d32;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+        margin:0;
+        min-height:100vh;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        background: linear-gradient(180deg, #9b1d1d, #861414);
+        font-family: "Helvetica Neue", Arial, sans-serif;
+        color:#111;
+        padding:20px;
+    }
+
+    .frame{
+        width:360px;
+        max-width:94vw;
+        background:var(--card);
+        border-radius:14px;
+        box-shadow:0 18px 40px rgba(0,0,0,0.25);
+        padding:24px;
+        text-align:center;
+        position:relative;
+    }
+
+    h1{ margin:0 0 8px 0; font-size:20px; color:#111; }
+    p.hint{ margin:6px 0 12px 0; color:#555; font-size:13px; }
+
+    .opts{ display:flex; flex-direction:column; gap:12px; margin-top:8px; align-items:center; }
+    .opt-btn{
+        width:100%;
+        padding:12px 14px;
+        border-radius:10px;
+        border:2px solid transparent;
+        background:#f0f0f0;
+        cursor:pointer;
+        font-weight:700;
+        font-size:15px;
+        color:#111;
+        transition: transform .12s ease, box-shadow .12s ease, background .12s;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        gap:10px;
+    }
+    /* opção com cor diferente */
+    .opt-btn.diferente{
+        background:#fff3c4;
+        border-color:#e6b800;
+        color:#8a6d00;
+    }
+
+    .opt-btn:active{ transform:translateY(2px); }
+    .opt-btn.selected{
+        background: linear-gradient(90deg, rgba(255,111,145,0.08), rgba(194,24,91,0.06));
+        border-color: var(--accent);
+        box-shadow: 0 8px 20px rgba(194,24,91,0.12);
+    }
+
+    .opt-btn .check{
+        display:inline-block;
+        width:20px;
+        height:20px;
+        border-radius:50%;
+        background:var(--accent);
+        color:white;
+        font-size:12px;
+        line-height:20px;
+        text-align:center;
+        flex-shrink:0;
+    }
+    .opt-btn .check.hidden{ visibility:hidden; opacity:0; }
+
+    .nav{ display:flex; gap:12px; justify-content:center; margin-top:16px; }
+    .btn{ padding:10px 14px; border-radius:10px; border:0; cursor:pointer; font-weight:700; font-size:14px; }
+    .btn[disabled]{ opacity:0.5; cursor:not-allowed; transform:none; }
+    .btn-avancar{ background:var(--ok); color:white; min-width:110px; }
+    .btn-continuar{ background:var(--accent); color:white; min-width:110px; }
+    .btn-voltar{ background:#6b6b6b; color:white; min-width:110px; }
+
+    .resultado{
+        margin-top:14px;
+        padding:12px 14px;
+        border-radius:10px;
+        background:linear-gradient(180deg,#fff,#fff0f3);
+        border:1px solid rgba(194,24,91,0.06);
+        color:#222;
+        font-weight:700;
+        min-height:44px;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        gap:12px;
+        flex-direction:column;
+    }
+
+    .final{ display:flex; flex-direction:column; align-items:center; gap:12px; }
+    .final h2{ color:var(--accent); margin:6px 0; font-size:20px; }
+
+    /* Botão WhatsApp - legível e consistente */
+    .btn-whats{
+        display:inline-block;
+        background:#25D366;
+        color:white;
+        padding:10px 16px;
+        border-radius:10px;
+        font-weight:800;
+        text-decoration:none;
+        font-size:15px;
+        box-shadow: 0 6px 14px rgba(37,211,102,0.18);
+    }
+    .btn-whats:focus, .btn-whats:hover{ transform:translateY(-2px); text-decoration:none; }
+
+    .floating-heart{ position:fixed; font-size:20px; pointer-events:none; transform:translateY(0); animation: rise 4s linear forwards; opacity:1; }
+
+    @keyframes rise{ 0%{ transform:translateY(0) scale(1); opacity:1; } 100%{ transform:translateY(-700px) scale(1.4); opacity:0; } }
+
+    /* utilitário para esconder elementos via JS */
+    .hidden{ display:none !important; }
+
+    @media (max-width:420px){
+        .frame{ padding:18px; width:94vw; }
+        h1{ font-size:18px; }
+        .opt-btn{ font-size:14px; padding:10px; }
+        .btn-whats{ font-size:14px; padding:10px 14px; }
+    }
+</style>
+</head>
+<body>
+<div class="frame" role="main" aria-live="polite">
+    <h1 id="titulo">Carregando...</h1>
+    <p class="hint" id="hint">Escolha uma opção e depois clique em Avançar.</p>
+
+    <div class="opts" id="opcoes"></div>
+
+    <div class="resultado hidden" id="resultado" aria-hidden="true"></div>
+
+    <div class="nav" id="navegacao">
+        <button class="btn btn-voltar" id="btnVoltar">Voltar</button>
+        <button class="btn btn-avancar" id="btnAvancar" disabled>Avançar</button>
+    </div>
+
+    <div id="areaFinal" class="hidden" aria-hidden="true"></div>
+</div>
+
+<script>
+/* ====== CONFIG (número - sem mensagem pré-definida) ====== */
+const whatsappNumero = "5527999804062"; // +55 27 99980-4062
+
+/* ====== Perguntas e respostas (mensagens definidas) ====== */
+const perguntas = [
+    {
+        texto: "Oi, seu nome é Jâmille Araujo Avancini?",
+        opcoes: [
+            { texto:"Sim", resposta:"Que lindo! Já se considera casadinha comigo 😍" },
+            { texto:"Não, ainda não me casei", resposta:"Nossa amor, que afrontosa 😂" }
+        ]
+    },
+    {
+        texto: "Você namora um lindo e gostoso?",
+        opcoes: [
+            { texto:"Sim lindo", resposta:"Por que não escolheu a opção bônus? 🤨" },
+            { texto:"Sim gostoso", resposta:"Por que não escolheu a opção bônus? 🤨" },
+            { texto:"SIM MUITO LINDO E GOSTOSO", resposta:"Ele é tudo isso mesmo 😎" }
+        ]
+    },
+    {
+        texto: "Oi meu love! Você me ama?",
+        opcoes: [
+            { texto:"SIM", resposta:"Eu sabiaaa 💖 você me ama muito!" },
+            { texto:"SIM porém de outra cor", resposta:"Eu sabiaaa 💖 você me ama muito!" }
+        ]
+    },
+    {
+        texto: "Mas é muito ou pouco?",
+        opcoes: [
+            { texto:"muito", resposta:`Você passou no teste 😂<br><br>Quem sabe nos casamos daqui 10 anos 💍🤣<br><br>
+                <a href="https://wa.me/${whatsappNumero}" target="_blank" class="btn-whats" rel="noopener noreferrer">
+                    Me mande uma mensagem meu amor!
+                </a>` },
+            { texto:"MUITO", resposta:`Você passou no teste 😂<br><br>Quem sabe nos casamos daqui 10 anos 💍🤣<br><br>
+                <a href="https://wa.me/${whatsappNumero}" target="_blank" class="btn-whats" rel="noopener noreferrer">
+                    Me mande uma mensagem meu amor!
+                </a>` }
+        ]
+    }
+];
+
+/* ====== Estado ====== */
+let step = 0;
+let selections = Array(perguntas.length).fill(null); // índice selecionado por etapa
+let showingResult = false;
+
+/* ====== Elementos DOM ====== */
+const tituloEl = document.getElementById('titulo');
+const hintEl = document.getElementById('hint');
+const opcoesEl = document.getElementById('opcoes');
+const resultadoEl = document.getElementById('resultado');
+const btnVoltar = document.getElementById('btnVoltar');
+const btnAvancar = document.getElementById('btnAvancar');
+const areaFinal = document.getElementById('areaFinal');
+
+/* ====== Inicializar ====== */
+renderStep();
+
+/* ====== Funções de render ====== */
+function renderStep(){
+    // reset visual
+    areaFinal.classList.add('hidden');
+    resultadoEl.classList.add('hidden');
+    resultadoEl.innerHTML = '';
+    resultadoEl.setAttribute('aria-hidden','true');
+    showingResult = false;
+
+    if(step >= perguntas.length){
+        renderFinal();
+        return;
+    }
+
+    const p = perguntas[step];
+    tituloEl.textContent = p.texto;
+    hintEl.textContent = "Escolha uma opção e depois clique em Avançar.";
+    opcoesEl.innerHTML = '';
+
+    // criar botões de opção
+    p.opcoes.forEach((opt, idx)=>{
+        const btn = document.createElement('button');
+
+        // aplica classe diferente SOMENTE na opção solicitada
+        if (opt.texto === "SIM porém de outra cor") {
+            btn.className = 'opt-btn diferente';
+        } else {
+            btn.className = 'opt-btn';
+        }
+
+        btn.type = 'button';
+        btn.setAttribute('data-idx', idx);
+
+        // check + texto
+        const check = document.createElement('span');
+        check.className = 'check hidden';
+        check.textContent = '✔';
+
+        const txt = document.createElement('span');
+        txt.textContent = opt.texto;
+
+        btn.appendChild(check);
+        btn.appendChild(txt);
+
+        btn.addEventListener('click', ()=> {
+            selectOption(idx);
+        });
+
+        opcoesEl.appendChild(btn);
+    });
+
+    // restaurar seleção anterior (se houver)
+    if(selections[step] !== null){
+        applySelectionVisual(selections[step]);
+        btnAvancar.disabled = false;
+    } else {
+        btnAvancar.disabled = true;
+    }
+
+    btnVoltar.style.visibility = step === 0 ? 'hidden' : 'visible';
+}
+
+/* seleção */
+function selectOption(idx){
+    selections[step] = idx;
+    applySelectionVisual(idx);
+    btnAvancar.disabled = false;
+}
+
+/* aparência da seleção */
+function applySelectionVisual(idx){
+    const children = Array.from(opcoesEl.children);
+    children.forEach((btn, i)=>{
+        const check = btn.querySelector('.check');
+        if(i === idx){
+            btn.classList.add('selected');
+            check.classList.remove('hidden');
+            btn.style.transform = 'scale(1.02)';
+            setTimeout(()=> btn.style.transform = '', 140);
+        } else {
+            btn.classList.remove('selected');
+            check.classList.add('hidden');
+            btn.style.transform = '';
+        }
+    });
+}
+
+/* Avançar: mostra resultado ou passa para próxima etapa */
+btnAvancar.addEventListener('click', ()=>{
+    const sel = selections[step];
+    if(sel === null) return; // seguros
+
+    if(!showingResult){
+        // mostrar resultado em tela separada (mantemos título e substituímos opções pelo resultado)
+        const msg = perguntas[step].opcoes[sel].resposta || '';
+        resultadoEl.innerHTML = `<div>${msg}</div>`;
+        resultadoEl.classList.remove('hidden');
+        resultadoEl.setAttribute('aria-hidden','false');
+        showingResult = true;
+        btnAvancar.textContent = (step === perguntas.length - 1) ? 'Finalizar' : 'Continuar';
+    } else {
+        // já mostrou -> avançar etapa
+        step++;
+        btnAvancar.textContent = 'Avançar';
+        renderStep();
+    }
+});
+
+/* Voltar: limpa resultado se estiver mostrando; se não, volta etapa */
+btnVoltar.addEventListener('click', ()=>{
+    if(step === 0) return;
+    if(showingResult){
+        resultadoEl.classList.add('hidden');
+        resultadoEl.setAttribute('aria-hidden','true');
+        showingResult = false;
+        btnAvancar.textContent = 'Avançar';
+        return;
+    }
+    step--;
+    renderStep();
+});
+
+/* Final romântico/cômico */
+function renderFinal(){
+    tituloEl.textContent = "Meu amor... 💞";
+    hintEl.textContent = "Resultado final";
+    opcoesEl.innerHTML = '';
+    resultadoEl.classList.add('hidden');
+
+    areaFinal.classList.remove('hidden');
+    areaFinal.innerHTML = `
+        <div class="final">
+            <h2>Você passou no teste, meu bem! 😂</h2>
+            <p style="max-width:300px;color:#444;text-align:center;">
+                Você passou no teste — parabéns! Quem sabe nos casamos daqui 10 anos? 💍🤣
+            </p>
+            <a id="linkWhats" class="btn-whats" href="https://wa.me/${whatsappNumero}" target="_blank" rel="noopener noreferrer">
+                Me mande uma mensagem meu amor! 💬
+            </a>
+        </div>
+    `;
+
+    const link = areaFinal.querySelector('#linkWhats');
+    if(!whatsappNumero || whatsappNumero.trim() === ""){
+        link.href = "javascript:void(0)";
+        link.textContent = "Coloque seu número em whatsappNumero no código";
+        link.style.background = "#bbb";
+    }
+
+    // corações animados
+    startFloatingHearts();
+}
+
+/* criar corações */
+function startFloatingHearts(){
+    const count = 8;
+    for(let i=0;i<count;i++) setTimeout(()=> createHeart(), i*300);
+    setInterval(()=> createHeart(), 900);
+}
+function createHeart(){
+    const el = document.createElement('div');
+    el.className = 'floating-heart';
+    el.style.left = Math.random()*80 + 10 + 'vw';
+    el.textContent = '❤️';
+    el.style.fontSize = (12 + Math.random()*20) + 'px';
+    document.body.appendChild(el);
+    setTimeout(()=> el.remove(), 4200);
+}
+
+/* tecla Enter para avançar */
+document.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter'){
+        if(!btnAvancar.disabled) btnAvancar.click();
+    }
+});
+</script>
+</body>
+</html>
